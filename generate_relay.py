@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 SOURCES = {
     "FOMC": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
     "CPI": "https://www.bls.gov/schedule/news_release/cpi.htm?force_isolation=true",
-    "NFP": "https://www.bls.gov/cps/publications/release-calendar.htm",
+    "NFP": "https://www.bls.gov/schedule/news_release/empsit.htm",
 }
 MONTHS = {}
 for index, names in enumerate((
@@ -119,7 +119,19 @@ def _bls_occurrences(parser: Text, *, event_type: str) -> list[dict[str, object]
         if event_type == "CPI":
             if not any("08:30" in cell for cell in cells):
                 continue
-        elif not any(cell.strip().casefold() == "employment situation" for cell in cells):
+        elif any(cell.strip().casefold() == "employment situation" for cell in cells):
+            pass
+        elif (
+            len(cells) >= 3
+            and cells[-1].strip().upper().startswith("08:30")
+            and _dated_event(cells[1], event_type=event_type) is not None
+        ):
+            # Dedicated Employment Situation schedule: Reference Month | Release Date | Release Time.
+            event = _dated_event(cells[1], event_type=event_type)
+            if event is not None:
+                rows[int(event["event_time"])] = event
+            continue
+        else:
             continue
         event = next((_dated_event(cell, event_type=event_type) for cell in cells if _dated_event(cell, event_type=event_type)), None)
         if event is not None:
